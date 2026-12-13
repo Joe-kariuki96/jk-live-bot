@@ -1,0 +1,40 @@
+# JK LIVE BOT - runs every hour on GitHub (your PC can be off).
+# Needs: Settings -> Secrets and variables -> Actions: JK_TELEGRAM_TOKEN, JK_TELEGRAM_CHAT_ID
+#        Settings -> Actions -> General -> Workflow permissions: "Read and write permissions"
+name: JK LIVE BOT
+
+on:
+  schedule:
+    - cron: "2 * * * 1-5"     # every hour at hh:02 UTC, Monday-Friday
+    - cron: "2 22-23 * * 0"   # Sunday evening, when markets reopen
+  workflow_dispatch:           # "Run workflow" button for manual runs
+
+concurrency: jk-live-bot
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run one check (trains the model first if it is missing or older than 7 days)
+        env:
+          JK_TELEGRAM_TOKEN: ${{ secrets.JK_TELEGRAM_TOKEN }}
+          JK_TELEGRAM_CHAT_ID: ${{ secrets.JK_TELEGRAM_CHAT_ID }}
+        run: python main.py --once
+      - name: Save state, model and training results to the repo (the dashboard reads them)
+        run: |
+          git config user.name "jk-live-bot"
+          git config user.email "jk-live-bot@users.noreply.github.com"
+          for p in jk_state.json models train_results; do if [ -e "$p" ]; then git add -A "$p"; fi; done
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git commit -m "bot update [skip ci]"
+          git pull --rebase origin ${{ github.ref_name }}
+          git push
