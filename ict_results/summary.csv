@@ -1,0 +1,10 @@
+,Baseline (no ML),With ML (prob >= 0.55),XAUUSD with ML,US30 with ML
+Setups sent,428.0,89.0,38.0,51.0
+Fill rate %,37.1,28.1,23.7,31.4
+Signals,159.0,25.0,9.0,16.0
+Win rate % (R>0),28.3,32.0,33.3,31.2
+TP hit %,14.5,8.0,11.1,6.2
+Avg R,-0.263,-0.328,-0.306,-0.341
+Total R,-41.9,-8.2,-2.8,-5.5
+Profit factor,0.63,0.5,0.47,0.52
+Max DD (R),-40.9,-8.3,-2.2,-5.8

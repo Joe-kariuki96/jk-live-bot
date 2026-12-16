@@ -5,7 +5,7 @@ ML confirmation (meta-labelling, Lopez de Prado).
 2. A gradient-boosting model learns which setups tend to win, from the features in strategy.py.
 3. Walk-forward test: train on the past, predict the next block of setups, roll forward.
    A purge gap drops training setups whose outcome was still open when the test block starts.
-   "Model OOS precision" = % of out-of-sample setups with ML prob >= threshold that hit TP.
+   "Model OOS precision" = % of out-of-sample setups with ML prob >= threshold that closed in profit (R > 0).
 4. A final model is trained on all setups and saved for the live bot.
 """
 from __future__ import annotations
@@ -38,14 +38,15 @@ def build_dataset(sym: str, h1: pd.DataFrame, d1: pd.DataFrame) -> pd.DataFrame:
             continue
         d = int(sig[i])
         t = new_trade(dict(symbol=sym, direction=d, time=idx[i].isoformat(), **levels(d, cl[i], at[i], sym)))
-        j = i
+        j, tp_hit = i, 0
         while t["status"] == "open" and j + 1 < len(df):
             j += 1
-            step(t, hi[j], lo[j], cl[j])
+            if any(e[0] == "TP2" for e in step(t, hi[j], lo[j], cl[j])):
+                tp_hit = 1
         if t["status"] == "open":                      # outcome not known yet (end of data)
             continue
         rows.append(dict(time=idx[i], exit_time=idx[j], symbol=sym, entry=cl[i], sl=t["sl"], tp=t["tp2"],
-                         R=t["R"] - spread / t["risk_dist"], win=int(t["R"] > 0),
+                         R=t["R"] - spread / t["risk_dist"], win=int(t["R"] > 0), tp_hit=tp_hit,
                          trend=trend_label(df.iloc[i]), **feats.iloc[i].to_dict()))
     return pd.DataFrame(rows)
 
@@ -56,8 +57,9 @@ def make_model() -> HistGradientBoostingClassifier:
 
 
 # ---------------- walk-forward ----------------
-def walk_forward(ds: pd.DataFrame) -> pd.Series:
+def walk_forward(ds: pd.DataFrame, feature_cols: list | None = None) -> pd.Series:
     """Out-of-sample probability for every setup after the initial training block (NaN before)."""
+    cols = feature_cols or FEATURES
     ds = ds.sort_values("time")
     prob = pd.Series(np.nan, index=ds.index)
     n = len(ds)
@@ -71,8 +73,8 @@ def walk_forward(ds: pd.DataFrame) -> pd.Series:
         train = train[train["exit_time"] < test_start]          # purge: outcome known before test
         if len(train) < 50 or train["win"].nunique() < 2:
             continue
-        m = make_model().fit(train[FEATURES], train["win"])
-        prob.iloc[a:b] = m.predict_proba(ds.iloc[a:b][FEATURES])[:, 1]
+        m = make_model().fit(train[cols], train["win"])
+        prob.iloc[a:b] = m.predict_proba(ds.iloc[a:b][cols])[:, 1]
     return prob.reindex(ds.index)
 
 
@@ -95,26 +97,33 @@ def stats(tr: pd.DataFrame) -> dict:
     r = tr["R"]
     loss = -r[r < 0].sum()
     eq = r.cumsum()
-    return {"Signals": len(r), "Precision (TP hit %)": round(tr["win"].mean() * 100, 1),
-            "Avg R": round(r.mean(), 3), "Total R": round(r.sum(), 1),
+    out = {"Signals": len(r), "Win rate % (R>0)": round(tr["win"].mean() * 100, 1)}
+    if "tp_hit" in tr:
+        out["TP hit %"] = round(tr["tp_hit"].mean() * 100, 1)
+    return {**out, "Avg R": round(r.mean(), 3), "Total R": round(r.sum(), 1),
             "Profit factor": round(r[r > 0].sum() / loss, 2) if loss > 0 else np.nan,
             "Max DD (R)": round((eq - eq.cummax()).min(), 1)}
 
 
 # ---------------- final model ----------------
-def train_final(ds: pd.DataFrame, oos_precision: float, base_rate: float, n_oos: int) -> dict:
-    model = make_model().fit(ds[FEATURES], ds["win"])
-    bundle = dict(model=model, features=FEATURES, threshold=C.ML_THRESHOLD,
+def train_final(ds: pd.DataFrame, oos_precision: float, base_rate: float, n_oos: int,
+                feature_cols: list | None = None, path: str | None = None,
+                threshold: float | None = None, name: str = "TB") -> dict:
+    cols = feature_cols or FEATURES
+    path = path or C.MODEL_PATH
+    model = make_model().fit(ds[cols], ds["win"])
+    bundle = dict(model=model, features=cols, threshold=threshold or C.ML_THRESHOLD, name=name,
                   oos_precision=oos_precision, base_rate=base_rate, n_oos_signals=n_oos,
                   n_train=len(ds), symbols=sorted(ds["symbol"].unique()),
                   trained_at=datetime.now(timezone.utc).isoformat())
-    os.makedirs(os.path.dirname(C.MODEL_PATH) or ".", exist_ok=True)
-    joblib.dump(bundle, C.MODEL_PATH)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    joblib.dump(bundle, path)
     return bundle
 
 
-def load_bundle() -> dict | None:
-    return joblib.load(C.MODEL_PATH) if os.path.exists(C.MODEL_PATH) else None
+def load_bundle(path: str | None = None) -> dict | None:
+    path = path or C.MODEL_PATH
+    return joblib.load(path) if os.path.exists(path) else None
 
 
 def model_age_days(bundle: dict) -> float:

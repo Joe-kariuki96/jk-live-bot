@@ -8,7 +8,7 @@ Prints:
   - Baseline: every Trend Breakout setup, no ML              (out-of-sample period)
   - With ML : only setups with ML prob >= threshold           (out-of-sample, live-like: 1 trade per symbol at a time)
   - Precision at different thresholds, so you can pick ML_THRESHOLD in config.py
-Break-even precision at RR 2.0 is 33.3% (plus a little for spread).
+"Precision" = win rate (trades closing in profit, R > 0). What decides profit is Avg R and profit factor.
 """
 from __future__ import annotations
 
@@ -45,7 +45,8 @@ def run_training(cached: bool = False, data: dict | None = None, verbose: bool =
     for sym in C.SYMBOLS:
         h1, d1 = data[sym] if data else load_symbol(sym, cached)
         ds = build_dataset(sym, h1, d1)
-        say(f"  {sym}: {len(ds)} setups, {ds['win'].mean() * 100:.1f}% hit TP (no ML)")
+        say(f"  {sym}: {len(ds)} setups (no ML): win {ds['win'].mean() * 100:.1f}%, "
+            f"TP hit {ds['tp_hit'].mean() * 100:.1f}%, avg R {ds['R'].mean():+.3f}")
         parts.append(ds)
     ds = pd.concat(parts, ignore_index=True).sort_values("time").reset_index(drop=True)
 
@@ -63,12 +64,13 @@ def run_training(cached: bool = False, data: dict | None = None, verbose: bool =
     say(f"\nOut-of-sample period: {oos['time'].min():%Y-%m-%d} -> {oos['time'].max():%Y-%m-%d}")
     say(table.to_string())
 
-    say("\nPrecision by threshold (all out-of-sample setups):")
+    say("\nBy ML threshold (all out-of-sample setups):")
     rows = []
     for t in (0.45, 0.50, 0.55, 0.60, 0.65, 0.70):
         sel = oos[oos["oos_prob"] >= t]
         rows.append({"threshold": t, "setups": len(sel),
-                     "precision %": round(sel["win"].mean() * 100, 1) if len(sel) else np.nan,
+                     "win rate %": round(sel["win"].mean() * 100, 1) if len(sel) else np.nan,
+                     "TP hit %": round(sel["tp_hit"].mean() * 100, 1) if len(sel) else np.nan,
                      "avg R": round(sel["R"].mean(), 3) if len(sel) else np.nan})
     say(pd.DataFrame(rows).to_string(index=False))
 
@@ -77,8 +79,8 @@ def run_training(cached: bool = False, data: dict | None = None, verbose: bool =
     bundle = train_final(ds, precision, float(oos["win"].mean()), len(sel))
     say(f"\nModel saved to {C.MODEL_PATH} | OOS precision at {thr}: "
         f"{precision:.2f} on {len(sel)} setups (no-ML base rate {bundle['base_rate']:.2f})")
-    if not np.isnan(precision) and precision < 1 / (1 + C.RR) + 0.03:
-        say("WARNING: precision is at or below break-even for this RR. Do not trade these signals.")
+    if len(sel) and sel["R"].mean() <= 0.05:
+        say("WARNING: ML-approved setups did not make money out-of-sample (avg R <= 0.05). Do not trade these signals.")
     os.makedirs("train_results", exist_ok=True)
     ds.to_csv("train_results/setups.csv", index=False)
     table.to_csv("train_results/summary.csv")

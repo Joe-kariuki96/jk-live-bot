@@ -4,6 +4,7 @@ venv/
 __pycache__/
 *.pyc
 data_cache/
+ict_data/
 .vscode/
 bot_log.txt
 jk_bot_log.txt
