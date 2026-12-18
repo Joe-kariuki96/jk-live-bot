@@ -1,7 +1,8 @@
 ,Baseline (no ML),With ML (prob >= 0.55),XAUUSD with ML,US30 with ML
-Signals,260.0,58.0,26.0,32.0
-Precision (TP hit %),38.5,41.4,46.2,37.5
-Avg R,0.117,0.21,0.332,0.112
-Total R,30.4,12.2,8.6,3.6
-Profit factor,1.19,1.35,1.61,1.18
-Max DD (R),-26.2,-4.1,-4.0,-4.1
+Signals,263.0,64.0,37.0,27.0
+Win rate % (R>0),37.6,39.1,35.1,44.4
+TP hit %,36.5,39.1,35.1,44.4
+Avg R,0.099,0.16,0.044,0.32
+Total R,26.1,10.3,1.6,8.6
+Profit factor,1.16,1.26,1.07,1.57
+Max DD (R),-24.2,-7.2,-7.2,-4.1
