@@ -1,31 +1,25 @@
 {
-  "open": {
-    "XAUUSD|TB": {
+  "open": {},
+  "last_signal": {
+    "XAUUSD|TB": "2026-12-18T09:00:00+00:00"
+  },
+  "history": [
+    {
       "symbol": "XAUUSD",
       "model": "TB",
       "direction": -1,
       "time": "2026-12-18T09:00:00+00:00",
-      "ml_prob": 0.6134875093304066,
-      "oos_precision": 0.38372093023255816,
-      "trend": "W=bear 4H=bear",
-      "order": "market",
-      "tf": "1h",
       "entry": 3666.5,
       "sl": 3687.7334010091517,
-      "tp1": 3624.0331979816965,
       "tp2": 3624.0331979816965,
-      "risk_dist": 21.233401009151645,
-      "tp1_hit": false,
-      "bars": 12,
-      "status": "open",
-      "R": 0.0,
-      "last_bar": "2026-12-18T21:00:00+00:00",
+      "ml_prob": 0.6134875093304066,
+      "R": -1.0,
       "filled": true,
-      "tp_r": 2.0000000000000098
+      "kz": null,
+      "closed": "2026-12-20T23:00:00+00:00"
     }
-  },
-  "last_signal": {
-    "XAUUSD|TB": "2026-12-18T09:00:00+00:00"
-  },
-  "history": []
+  ],
+  "last_exit": {
+    "XAUUSD|TB": "2026-12-20T23:00:00+00:00"
+  }
 }
